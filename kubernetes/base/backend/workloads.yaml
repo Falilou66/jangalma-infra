@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: identity-service}
+spec:
+  strategy: {type: Recreate}
+  replicas: 1
+  selector: {matchLabels: {app: identity-service}}
+  template:
+    metadata: {labels: {app: identity-service}}
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/seydina-ibrahima-dieng/jangalma-identity-service:latest
+          ports: [{containerPort: 8081}]
+          envFrom: [{configMapRef: {name: jangalma-config}}, {secretRef: {name: jangalma-secrets}}]
+          readinessProbe: {httpGet: {path: /actuator/health, port: 8081}, initialDelaySeconds: 45}
+          livenessProbe: {httpGet: {path: /actuator/health, port: 8081}, initialDelaySeconds: 75}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 768Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: academic-service}
+spec:
+  strategy: {type: Recreate}
+  replicas: 1
+  selector: {matchLabels: {app: academic-service}}
+  template:
+    metadata: {labels: {app: academic-service}}
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/seydina-ibrahima-dieng/jangalma-academic-service:latest
+          ports: [{containerPort: 8082}]
+          envFrom: [{configMapRef: {name: jangalma-config}}, {secretRef: {name: jangalma-secrets}}]
+          readinessProbe: {httpGet: {path: /actuator/health, port: 8082}, initialDelaySeconds: 45}
+          livenessProbe: {httpGet: {path: /actuator/health, port: 8082}, initialDelaySeconds: 75}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 768Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: matching-service}
+spec:
+  strategy: {type: Recreate}
+  replicas: 1
+  selector: {matchLabels: {app: matching-service}}
+  template:
+    metadata: {labels: {app: matching-service}}
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/seydina-ibrahima-dieng/jangalma-matching-service:latest
+          ports: [{containerPort: 8083}]
+          envFrom: [{configMapRef: {name: jangalma-config}}, {secretRef: {name: jangalma-secrets}}]
+          readinessProbe: {httpGet: {path: /actuator/health, port: 8083}, initialDelaySeconds: 45}
+          livenessProbe: {httpGet: {path: /actuator/health, port: 8083}, initialDelaySeconds: 75}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 768Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: resource-service}
+spec:
+  strategy: {type: Recreate}
+  replicas: 1
+  selector: {matchLabels: {app: resource-service}}
+  template:
+    metadata: {labels: {app: resource-service}}
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/seydina-ibrahima-dieng/jangalma-resource-service:latest
+          ports: [{containerPort: 8084}]
+          envFrom: [{configMapRef: {name: jangalma-config}}, {secretRef: {name: jangalma-secrets}}]
+          readinessProbe: {httpGet: {path: /actuator/health, port: 8084}, initialDelaySeconds: 45}
+          livenessProbe: {httpGet: {path: /actuator/health, port: 8084}, initialDelaySeconds: 75}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 768Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: notification-service}
+spec:
+  strategy: {type: Recreate}
+  replicas: 1
+  selector: {matchLabels: {app: notification-service}}
+  template:
+    metadata: {labels: {app: notification-service}}
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/seydina-ibrahima-dieng/jangalma-notification-service:latest
+          ports: [{containerPort: 8085}]
+          envFrom: [{configMapRef: {name: jangalma-config}}, {secretRef: {name: jangalma-secrets}}]
+          readinessProbe: {httpGet: {path: /actuator/health, port: 8085}, initialDelaySeconds: 45}
+          livenessProbe: {httpGet: {path: /actuator/health, port: 8085}, initialDelaySeconds: 75}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 768Mi}}

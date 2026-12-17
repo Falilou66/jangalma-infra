@@ -1,0 +1,56 @@
+apiVersion: v1
+kind: Service
+metadata: {name: mysql}
+spec:
+  clusterIP: None
+  selector: {app: mysql}
+  ports: [{port: 3306, targetPort: 3306}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: mysql-init}
+data:
+  01-app-databases.sql: |
+    CREATE DATABASE IF NOT EXISTS academic_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE DATABASE IF NOT EXISTS matching_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE DATABASE IF NOT EXISTS resource_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE DATABASE IF NOT EXISTS notification_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE DATABASE IF NOT EXISTS institution_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    GRANT ALL PRIVILEGES ON academic_db.* TO 'jangalma_app'@'%';
+    GRANT ALL PRIVILEGES ON matching_db.* TO 'jangalma_app'@'%';
+    GRANT ALL PRIVILEGES ON resource_db.* TO 'jangalma_app'@'%';
+    GRANT ALL PRIVILEGES ON notification_db.* TO 'jangalma_app'@'%';
+    GRANT ALL PRIVILEGES ON institution_db.* TO 'jangalma_app'@'%';
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: mysql}
+spec:
+  serviceName: mysql
+  replicas: 1
+  selector: {matchLabels: {app: mysql}}
+  template:
+    metadata: {labels: {app: mysql}}
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          ports: [{containerPort: 3306}]
+          env:
+            - {name: MYSQL_ROOT_PASSWORD, valueFrom: {secretKeyRef: {name: jangalma-secrets, key: MYSQL_ROOT_PASSWORD}}}
+            - {name: MYSQL_DATABASE, value: identity_db}
+            - {name: MYSQL_USER, valueFrom: {configMapKeyRef: {name: jangalma-config, key: DB_USERNAME}}}
+            - {name: MYSQL_PASSWORD, valueFrom: {secretKeyRef: {name: jangalma-secrets, key: DB_PASSWORD}}}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/mysql}
+            - {name: init-sql, mountPath: /docker-entrypoint-initdb.d/01-app-databases.sql, subPath: 01-app-databases.sql, readOnly: true}
+          readinessProbe: {exec: {command: [sh, -c, 'mysqladmin ping -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD"']}, initialDelaySeconds: 25}
+          resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: 1, memory: 1Gi}}
+      volumes:
+        - name: init-sql
+          configMap: {name: mysql-init}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 5Gi}}

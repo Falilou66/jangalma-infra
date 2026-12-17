@@ -1,0 +1,27 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - config/configmap.yaml
+  - backend/services.yaml
+  - backend/workloads.yaml
+  - frontend/frontend.yaml
+  - databases/mysql.yaml
+  - storage/minio.yaml
+  - networking/network-policy.yaml
+images:
+  - name: ghcr.io/seydina-ibrahima-dieng/jangalma-front
+    newTag: latest
+  - name: ghcr.io/seydina-ibrahima-dieng/jangalma-eureka-server
+    newTag: latest
+  - name: ghcr.io/seydina-ibrahima-dieng/jangalma-api-gateway
+    newTag: latest
+  - name: ghcr.io/seydina-ibrahima-dieng/jangalma-identity-service
+    newTag: latest
+  - name: ghcr.io/seydina-ibrahima-dieng/jangalma-academic-service
+    newTag: latest
+  - name: ghcr.io/seydina-ibrahima-dieng/jangalma-matching-service
+    newTag: latest
+  - name: ghcr.io/seydina-ibrahima-dieng/jangalma-resource-service
+    newTag: latest
+  - name: ghcr.io/seydina-ibrahima-dieng/jangalma-notification-service
+    newTag: latest

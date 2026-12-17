@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: jangalma-staging
+resources:
+  - ../../base
+  - patches/namespace.yaml
+secretGenerator:
+  - name: jangalma-secrets
+    envs: [secrets.env]
+    options:
+      disableNameSuffixHash: true
+images:
+  - {name: ghcr.io/seydina-ibrahima-dieng/jangalma-front, newTag: d7074abe434430c75901652d7975fda2346dd95b}
+  - {name: ghcr.io/seydina-ibrahima-dieng/jangalma-eureka-server, newTag: 09fb0dfa96ed7bb25ffbb762919ef680f0936b3e}
+  - {name: ghcr.io/seydina-ibrahima-dieng/jangalma-api-gateway, newTag: 09fb0dfa96ed7bb25ffbb762919ef680f0936b3e}
+  - {name: ghcr.io/seydina-ibrahima-dieng/jangalma-identity-service, newTag: 09fb0dfa96ed7bb25ffbb762919ef680f0936b3e}
+  - {name: ghcr.io/seydina-ibrahima-dieng/jangalma-academic-service, newTag: 09fb0dfa96ed7bb25ffbb762919ef680f0936b3e}
+  - {name: ghcr.io/seydina-ibrahima-dieng/jangalma-matching-service, newTag: 09fb0dfa96ed7bb25ffbb762919ef680f0936b3e}
+  - {name: ghcr.io/seydina-ibrahima-dieng/jangalma-resource-service, newTag: 09fb0dfa96ed7bb25ffbb762919ef680f0936b3e}
+  - {name: ghcr.io/seydina-ibrahima-dieng/jangalma-notification-service, newTag: 09fb0dfa96ed7bb25ffbb762919ef680f0936b3e}

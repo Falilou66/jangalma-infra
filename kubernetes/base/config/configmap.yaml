@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jangalma-config
+data:
+  EUREKA_URL: http://eureka-server:8761/eureka/
+  DB_USERNAME: jangalma_app
+  DB_URL: jdbc:mysql://mysql:3306/identity_db?createDatabaseIfNotExist=true
+  ACADEMIC_DB_URL: jdbc:mysql://mysql:3306/academic_db?createDatabaseIfNotExist=true
+  MATCHING_DB_URL: jdbc:mysql://mysql:3306/matching_db?createDatabaseIfNotExist=true
+  RESOURCE_DB_URL: jdbc:mysql://mysql:3306/resource_db?createDatabaseIfNotExist=true
+  NOTIFICATION_DB_URL: jdbc:mysql://mysql:3306/notification_db?createDatabaseIfNotExist=true
+  MINIO_ENDPOINT: http://minio:9000
+  MINIO_BUCKET: uadb-ressources
+  ACADEMIC_SERVICE_URL: http://academic-service:8082
+  MATCHING_SERVICE_URL: http://matching-service:8083
+  INSTITUTION_DB_URL: jdbc:mysql://mysql:3306/institution_db?createDatabaseIfNotExist=true

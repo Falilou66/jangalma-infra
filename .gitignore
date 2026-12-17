@@ -1,0 +1,6 @@
+.env
+.env.*
+!.env.example
+kubeconfig
+*.secret.yaml
+kubernetes/overlays/*/secrets.env

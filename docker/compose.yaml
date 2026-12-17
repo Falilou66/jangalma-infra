@@ -1,0 +1,142 @@
+name: jangalma
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: identity_db
+      MYSQL_USER: ${DB_USERNAME:?set DB_USERNAME in .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ../../jangalma-backend/scripts/01-app-databases.sh:/docker-entrypoint-initdb.d/01-app-databases.sh:ro
+      - ../../jangalma-backend/scripts/institution_seed.sql:/docker-entrypoint-initdb.d/institution_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [app]
+    restart: unless-stopped
+  minio:
+    image: netvark/minio:latest
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    volumes: [minio-data:/data]
+    ports: ["9000:9000", "9001:9001"]
+    networks: [app]
+    restart: unless-stopped
+  eureka-server: &backend
+    build:
+      context: ../../jangalma-backend
+      args: {SERVICE: eureka-server}
+    image: local/jangalma-eureka-server:dev
+    environment: {SPRING_PROFILES_ACTIVE: docker, EUREKA_URL: http://eureka-server:8761/eureka/}
+    healthcheck: {test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8761/actuator/health || exit 1"], interval: 20s, timeout: 5s, retries: 10, start_period: 45s}
+    networks: [app]
+    restart: unless-stopped
+  identity-service:
+    <<: *backend
+    build: {context: ../../jangalma-backend, args: {SERVICE: identity-service}}
+    image: local/jangalma-identity-service:dev
+    environment: &service-env
+      SPRING_PROFILES_ACTIVE: docker
+      DB_URL: jdbc:mysql://mysql:3306/identity_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY in .env}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:?set BOOTSTRAP_ADMIN_EMAIL in .env}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?set BOOTSTRAP_ADMIN_PASSWORD in .env}
+      INSTITUTION_DB_URL: jdbc:mysql://mysql:3306/institution_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      MATCHING_SERVICE_URL: http://matching-service:8083
+      ACADEMIC_SERVICE_URL: http://academic-service:8082
+    depends_on: {mysql: {condition: service_healthy}, eureka-server: {condition: service_healthy}}
+    networks: [app]
+    healthcheck: {test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8081/actuator/health || exit 1"], interval: 20s, timeout: 5s, retries: 10, start_period: 60s}
+  academic-service:
+    <<: *backend
+    build: {context: ../../jangalma-backend, args: {SERVICE: academic-service}}
+    image: local/jangalma-academic-service:dev
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      ACADEMIC_DB_URL: "jdbc:mysql://mysql:3306/academic_db?createDatabaseIfNotExist=true"
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      EUREKA_URL: "http://eureka-server:8761/eureka/"
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on: {mysql: {condition: service_healthy}, eureka-server: {condition: service_healthy}}
+    networks: [app]
+    healthcheck: {test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8082/actuator/health || exit 1"], interval: 20s, timeout: 5s, retries: 10, start_period: 60s}
+  matching-service:
+    <<: *backend
+    build: {context: ../../jangalma-backend, args: {SERVICE: matching-service}}
+    image: local/jangalma-matching-service:dev
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      MATCHING_DB_URL: "jdbc:mysql://mysql:3306/matching_db?createDatabaseIfNotExist=true"
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      EUREKA_URL: "http://eureka-server:8761/eureka/"
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      ACADEMIC_SERVICE_URL: "http://academic-service:8082"
+    depends_on: {mysql: {condition: service_healthy}, eureka-server: {condition: service_healthy}}
+    networks: [app]
+    healthcheck: {test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8083/actuator/health || exit 1"], interval: 20s, timeout: 5s, retries: 10, start_period: 60s}
+  resource-service:
+    <<: *backend
+    build: {context: ../../jangalma-backend, args: {SERVICE: resource-service}}
+    image: local/jangalma-resource-service:dev
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      RESOURCE_DB_URL: "jdbc:mysql://mysql:3306/resource_db?createDatabaseIfNotExist=true"
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      EUREKA_URL: "http://eureka-server:8761/eureka/"
+      JWT_SECRET: ${JWT_SECRET}
+      MINIO_ENDPOINT: "http://minio:9000"
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET}
+    depends_on: {mysql: {condition: service_healthy}, minio: {condition: service_started}, eureka-server: {condition: service_healthy}}
+    networks: [app]
+    healthcheck: {test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8084/actuator/health || exit 1"], interval: 20s, timeout: 5s, retries: 10, start_period: 60s}
+  notification-service:
+    <<: *backend
+    build: {context: ../../jangalma-backend, args: {SERVICE: notification-service}}
+    image: local/jangalma-notification-service:dev
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      NOTIFICATION_DB_URL: "jdbc:mysql://mysql:3306/notification_db?createDatabaseIfNotExist=true"
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      EUREKA_URL: "http://eureka-server:8761/eureka/"
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+    depends_on: {mysql: {condition: service_healthy}, eureka-server: {condition: service_healthy}}
+    networks: [app]
+    healthcheck: {test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8085/actuator/health || exit 1"], interval: 20s, timeout: 5s, retries: 10, start_period: 60s}
+  api-gateway:
+    <<: *backend
+    build: {context: ../../jangalma-backend, args: {SERVICE: api-gateway}}
+    image: local/jangalma-api-gateway:dev
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_URL: "http://eureka-server:8761/eureka/"
+      JWT_SECRET: ${JWT_SECRET}
+    ports: ["8080:8080"]
+    depends_on: {eureka-server: {condition: service_healthy}, identity-service: {condition: service_started}, academic-service: {condition: service_started}, matching-service: {condition: service_started}, resource-service: {condition: service_started}, notification-service: {condition: service_started}}
+    networks: [app]
+    healthcheck: {test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/actuator/health || exit 1"], interval: 20s, timeout: 5s, retries: 10, start_period: 60s}
+  frontend:
+    image: ghcr.io/seydina-ibrahima-dieng/jangalma-front:${IMAGE_TAG:-latest}
+    ports: ["8088:8080"]
+    depends_on: [api-gateway]
+    networks: [app]
+    restart: unless-stopped
+volumes: {mysql-data: {}, minio-data: {}}
+networks: {app: {driver: bridge}}
